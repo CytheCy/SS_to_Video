@@ -1,0 +1,51 @@
+# Local/editor state
+.codex
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python cache/build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Generated pipeline inputs/outputs
+In01/
+In02/
+In03/
+In04/
+Character_Prompts/
+Character_Refs/
+Stills/
+
+# Local backup/copy folders
+Character_Refs copy/
+Stills copy/
+* copy/
+
+# Generated media and large binaries
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# OS metadata
+.DS_Store
+Thumbs.db
