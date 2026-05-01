@@ -34,8 +34,8 @@ if ! compgen -G "$BASE_DIR/Character_Prompts/*.md" > /dev/null; then
 fi
 
 echo "Generating recurring character reference images..."
-chmod +x "$BASE_DIR"/Runware_Character_Refs.py
-python "$BASE_DIR"/Runware_Character_Refs.py
+chmod +x "$BASE_DIR"/Character_Refs.py
+python "$BASE_DIR"/Character_Refs.py
 
 if ! compgen -G "$BASE_DIR/Character_Refs/*.png" > /dev/null; then
   echo "No character reference PNGs were created in $BASE_DIR/Character_Refs"
@@ -65,8 +65,8 @@ echo "Adding style..."
 python "$BASE_DIR"/add_style04.py
 
 echo "Generating storyboards..."
-chmod +x "$BASE_DIR"/Runware_GPT1.py
-python "$BASE_DIR"/Runware_GPT1.py
+chmod +x "$BASE_DIR"/OpenAI_GPT1.py
+python "$BASE_DIR"/OpenAI_GPT1.py
 
 # Sound 3 second buzzer
 echo "Done! Sounding buzzer..."

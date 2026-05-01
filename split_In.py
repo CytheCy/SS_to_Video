@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 split_In.py
-Reads /home/cport/MEGA/Obsidian20xx/In.md and writes one .md file per
+Reads /home/cport/Git/SS_to_Video/In.md and writes one .md file per
 section into this project's In01 folder.
 
 Each section begins with a heading line like:
@@ -14,7 +14,7 @@ import re
 import os
 from pathlib import Path
 
-SOURCE = "/home/cport/MEGA/Obsidian20xx/In.md"
+SOURCE = "/home/cport/Git/SS_to_Video/In.md"
 BASE_DIR = Path(__file__).resolve().parent
 DEST_DIR = str(BASE_DIR / "In01")
 

@@ -86,6 +86,9 @@ Rules for scenes:
 - Do not contradict the prose; you may add reasonable visual detail where
   the prose is silent.
 - Use character names exactly as they appear in the prose.
+- CRITICAL PRONOUN RULE: NEVER use pronouns ("He", "She", "They", "It") as character names.
+  If a character is referred to by a pronoun in the paragraph, use the provided
+  PREVIOUS CONTEXT to resolve the pronoun to their actual name.
 
 ════════════════════════════════════════
 JOB 2 — CHARACTER VISUAL PROFILES
@@ -102,6 +105,8 @@ Rules for characters:
 - Do not invent details.
 - Unnamed background figures (e.g. "a dusty lady", "a man in a cap") do NOT
   get a character entry — named characters only.
+- CRITICAL PRONOUN RULE: Do NOT create character entries for pronouns ("he", "she", "him", "her", etc.).
+  Resolve pronouns to the named character using the PREVIOUS CONTEXT.
 - Each description item should be a concise, self-contained phrase
   (not a full sentence) so it can be appended as a bullet point.
   Example good phrase: "salt-and-pepper Afro with a bald spot at the back"
@@ -118,7 +123,8 @@ no preamble, no trailing commentary:
     "title": "Short evocative title (4-7 words)",
     "description": "Full layered visual description ...",
     "render_type": "cinematic | concept_map | blueprint | cad_visualization | product_showcase",
-    "tech_focus": "Short phrase describing the central speculative technology topic, empty string if not tech-focused"
+    "tech_focus": "Short phrase describing the central speculative technology topic, empty string if not tech-focused",
+    "characters_present": ["Exact Name 1", "Exact Name 2"]
   },
   "characters": [
     {
@@ -137,7 +143,10 @@ If no named characters appear, return "characters": [].
 USER_TEMPLATE = """\
 Paragraph {para_num} from section {sec_num}. Apply both jobs and return the JSON.
 
---- BEGIN PARAGRAPH ---
+--- PREVIOUS CONTEXT (For pronoun resolution ONLY. Do NOT generate scenes or characters for this text) ---
+{previous_context}
+
+--- BEGIN PARAGRAPH (Generate your scene and character descriptions from THIS text ONLY) ---
 {paragraph}
 --- END PARAGRAPH ---
 """
@@ -145,7 +154,7 @@ Paragraph {para_num} from section {sec_num}. Apply both jobs and return the JSON
 
 # ── API ───────────────────────────────────────────────────────────────────────
 
-def call_openrouter(paragraph: str, sec_num: str, para_num: int) -> dict:
+def call_openrouter(paragraph: str, sec_num: str, para_num: int, previous_context: str) -> dict:
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
         "HTTP-Referer": YOUR_SITE_URL,
@@ -157,7 +166,7 @@ def call_openrouter(paragraph: str, sec_num: str, para_num: int) -> dict:
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user",   "content": USER_TEMPLATE.format(
-                paragraph=paragraph, sec_num=sec_num, para_num=para_num)},
+                paragraph=paragraph, sec_num=sec_num, para_num=para_num, previous_context=previous_context)},
         ],
         "temperature": 0.4,
     }
@@ -273,6 +282,7 @@ def write_scene_file(
     description: str,
     render_type: str,
     tech_focus: str,
+    characters_present: list,
     dest_dir: str,
 ):
     os.makedirs(dest_dir, exist_ok=True)
@@ -283,6 +293,8 @@ def write_scene_file(
         fh.write(f"Render Type: {render_type}\n")
         if tech_focus:
             fh.write(f"Tech Focus: {tech_focus}\n")
+        if characters_present:
+            fh.write(f"Characters Present: {', '.join(characters_present)}\n")
         fh.write(f"\n{description}\n")
     print(f"      scene → {scene_label}.md  ({title}, {render_type})")
 
@@ -420,13 +432,17 @@ def main():
         section_named_characters: dict[str, list[str]] = {}
 
         for para_idx, paragraph in enumerate(paragraphs, start=1):
+            prev_paras = paragraphs[:para_idx - 1]
+            previous_context = "\n\n".join(prev_paras) if prev_paras else "(No previous context for this paragraph)"
+
             try:
-                result = call_openrouter(paragraph, sec_num, para_idx)
+                result = call_openrouter(paragraph, sec_num, para_idx, previous_context)
                 scene = result.get("scene", {})
                 title = scene.get("title", "").strip()
                 description = scene.get("description", "").strip()
                 model_render_type = normalize_render_type(scene.get("render_type", ""))
                 tech_focus = scene.get("tech_focus", "").strip()
+                characters_present = scene.get("characters_present", [])
                 characters = result.get("characters", [])
 
                 tech_like = is_speculative_tech_paragraph(paragraph)
@@ -452,6 +468,7 @@ def main():
                         description=description,
                         render_type=render_type,
                         tech_focus=tech_focus,
+                        characters_present=characters_present,
                         dest_dir=DEST_DIR,
                     )
                     total_scenes += 1
