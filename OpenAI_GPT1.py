@@ -232,6 +232,10 @@ def process_images():
 
         refs_for_scene = character_refs_for_scene(md_file, available_refs)
         if refs_for_scene:
+            mapping = ", ".join(
+                f"Image {i+1} is {entry['name']}"
+                for i, entry in enumerate(refs_for_scene)
+            )
             ref_names = ", ".join(
                 entry["name"]
                 if entry.get("variant_label", "default") == "default"
@@ -242,8 +246,8 @@ def process_images():
                 build_data_uri(Path(entry["image_path"])) for entry in refs_for_scene
             ]
             prompt = (
-                "Match the attached approved character reference images for identity only: "
-                "facial structure, skin tone, hair, age, and overall likeness. "
+                f"Match the attached approved character reference images for identity only ({mapping}): "
+                "facial structure, skin tone, hair, age, and overall likeness must map correctly to the respective characters. "
                 "Do not copy the reference images' rendering medium or photographic realism. "
                 "Follow the scene prompt's style exactly and keep the final result non-photographic "
                 "unless the scene prompt explicitly calls for photography. "

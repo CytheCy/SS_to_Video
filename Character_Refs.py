@@ -3,6 +3,9 @@
 Generate one approved-character reference image per recurring character using Runware.
 """
 
+import base64
+import json
+import os
 import time
 import uuid
 from pathlib import Path
@@ -11,35 +14,29 @@ import requests
 
 from character_pipeline import CHARACTER_MANIFEST_PATH, CHARACTER_REF_DIR, load_manifest
 
-import os
+# --- CONFIGURATION ---
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-RUNWARE_API_KEY = os.getenv("RUNWARE_API_KEY")
-MODEL = "openai:1@1"
-WIDTH = 1024
-HEIGHT = 1024
+MODEL = "gpt-image-1-mini"
+IMAGE_SIZE = "1024x1024"
 QUALITY = "high"
-API_URL = "https://api.runware.ai/v1"
+OUTPUT_FORMAT = "png"
+BACKGROUND = "auto"
+
+API_URL = "https://api.openai.com/v1/images/generations"
+# ---------------------
 
 
-def generate_image(prompt: str, headers: dict) -> str | None:
-    payload = [
-        {
-            "taskType": "imageInference",
-            "taskUUID": str(uuid.uuid4()),
-            "model": MODEL,
-            "positivePrompt": prompt,
-            "width": WIDTH,
-            "height": HEIGHT,
-            "numberResults": 1,
-            "outputType": "URL",
-            "outputFormat": "PNG",
-            "providerSettings": {
-                "openai": {
-                    "quality": QUALITY,
-                }
-            },
-        }
-    ]
+def generate_image(prompt: str, headers: dict) -> bytes | None:
+    payload = {
+        "model": MODEL,
+        "prompt": prompt,
+        "size": IMAGE_SIZE,
+        "quality": QUALITY,
+        "output_format": OUTPUT_FORMAT,
+        "background": BACKGROUND,
+        "n": 1,
+    }
 
     for attempt in range(3):
         try:
@@ -47,9 +44,9 @@ def generate_image(prompt: str, headers: dict) -> str | None:
             if response.status_code == 200:
                 data = response.json()
                 results = data.get("data", [])
-                if results and results[0].get("imageURL"):
-                    return results[0]["imageURL"]
-                print(f"❌ Unexpected response structure: {data}")
+                if results and results[0].get("b64_json"):
+                    return base64.b64decode(results[0]["b64_json"])
+                print(f"❌ Unexpected response structure: {json.dumps(data, indent=2)}")
                 return None
             if response.status_code == 429:
                 wait = 30 * (attempt + 1)
@@ -61,12 +58,12 @@ def generate_image(prompt: str, headers: dict) -> str | None:
                 print(f"⏳ Gateway timeout. Waiting {wait}s...")
                 time.sleep(wait)
                 continue
-            if response.status_code in (500, 503):
+            if response.status_code in (500, 502, 503):
                 print(f"⏳ Server error {response.status_code}. Waiting 15s...")
                 time.sleep(15)
                 continue
             if response.status_code == 401:
-                print("❌ Authentication failed — check your RUNWARE_API_KEY.")
+                print("❌ Authentication failed — check your OPENAI_API_KEY.")
                 return None
             print(f"❌ Failed [{response.status_code}]: {response.text}")
             return None
@@ -81,22 +78,18 @@ def generate_image(prompt: str, headers: dict) -> str | None:
     return None
 
 
-def download_image(url: str, dest: Path) -> bool:
+def save_image(image_bytes: bytes, dest: Path) -> bool:
     try:
-        response = requests.get(url, timeout=60)
-        if response.status_code != 200:
-            print(f"❌ Failed to download image [{response.status_code}]: {url}")
-            return False
-        dest.write_bytes(response.content)
+        dest.write_bytes(image_bytes)
         return True
     except Exception as exc:
-        print(f"⚠️  Download error: {exc}")
+        print(f"⚠️  Save error: {exc}")
         return False
 
 
 def main():
-    if not RUNWARE_API_KEY:
-        print("❌ ERROR: RUNWARE_API_KEY not found in environment.")
+    if not OPENAI_API_KEY:
+        print("❌ ERROR: OPENAI_API_KEY not found in environment.")
         return
 
     manifest = load_manifest()
@@ -105,7 +98,7 @@ def main():
         return
 
     headers = {
-        "Authorization": f"Bearer {RUNWARE_API_KEY.strip()}",
+        "Authorization": f"Bearer {OPENAI_API_KEY.strip()}",
         "Content-Type": "application/json",
     }
     CHARACTER_REF_DIR.mkdir(parents=True, exist_ok=True)
@@ -139,9 +132,13 @@ def main():
             print("    ✗ Prompt file is empty.")
             continue
 
+        if len(prompt) > 32000:
+            print(f"⚠️  Prompt exceeds 32000 characters — truncating for {display_name}")
+            prompt = prompt[:32000]
+
         print(f"[{index}/{len(manifest)}] {display_name}")
-        image_url = generate_image(prompt, headers)
-        if image_url and download_image(image_url, image_path):
+        image_bytes = generate_image(prompt, headers)
+        if image_bytes and save_image(image_bytes, image_path):
             print(f"    ✓ Saved → {image_path.name}")
             saved += 1
         else:
